@@ -413,8 +413,8 @@
       <div class="quick-tools">
         <button type="button" id="btnPasteWa" class="btn btn-soft" style="flex:1;">📋 粘贴 WhatsApp 信息</button>
         <label class="btn btn-soft" style="flex:1;cursor:pointer;">
-          📷 上传图片/截图
-          <input id="addImgInput" type="file" accept="image/*" multiple style="display:none;" />
+          📎 上传图片/文件
+          <input id="addImgInput" type="file" multiple style="display:none;" />
         </label>
       </div>
       <div id="addImgStatus" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
@@ -506,8 +506,8 @@
           <a id="detRefOpen" class="btn btn-soft" href="#" target="_blank" style="display:none;text-decoration:none;">打开</a>
         </div>
         <label class="btn btn-soft" style="margin-top:8px;width:100%;cursor:pointer;">
-          📷 补充上传图片到此待办
-          <input id="detImgInput" type="file" accept="image/*" multiple style="display:none;" />
+          📎 补充上传图片/文件到此待办
+          <input id="detImgInput" type="file" multiple style="display:none;" />
         </label>
       </div>
 
@@ -738,16 +738,41 @@
       });
     }
 
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("读取文件失败"));
+        reader.onload = (ev) => {
+          const dataUrl = String(ev.target.result || "");
+          const idx = dataUrl.indexOf(",");
+          resolve(idx >= 0 ? dataUrl.slice(idx + 1) : "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     async function handleImageFiles(files, targetInput, statusEl, listEl) {
       if (!files || files.length === 0) return;
-      if (statusEl) statusEl.textContent = `正在压缩并上传 ${files.length} 张图片到 Google Drive...`;
+      if (statusEl) statusEl.textContent = `正在上传 ${files.length} 个附件到 Google Drive...`;
       const newUrls = [];
       for (const file of files) {
         try {
-          const b64 = await compressImage(file);
+          const isImg = file.type && file.type.startsWith("image/");
+          let b64 = "";
+          let mimeType = file.type || "application/octet-stream";
+          const filename = file.name || (isImg ? `photo_${Date.now()}.jpg` : `file_${Date.now()}`);
+          if (isImg) {
+            b64 = await compressImage(file);
+            mimeType = "image/jpeg";
+          } else {
+            if (file.size > 15 * 1024 * 1024) {
+              throw new Error("单个文件请勿超过 15 MB");
+            }
+            b64 = await readFileAsBase64(file);
+          }
           const out = await callGas("uploadImage", {
-            filename: file.name || `photo_${Date.now()}.jpg`,
-            mimeType: "image/jpeg",
+            filename: filename,
+            mimeType: mimeType,
             base64Data: b64
           });
           newUrls.push(out.url);
@@ -756,17 +781,17 @@
             chip.className = "img-chip";
             chip.href = out.url;
             chip.target = "_blank";
-            chip.textContent = "🖼️ 已传 Drive";
+            chip.textContent = isImg ? "🖼️ 已传 Drive" : `📎 ${filename}`;
             listEl.appendChild(chip);
           }
         } catch (err) {
-          showToast("图片上传失败：" + err.message);
+          showToast("上传失败：" + err.message);
         }
       }
       if (newUrls.length > 0) {
         const prev = targetInput.value.trim();
         targetInput.value = prev ? (prev + "\n" + newUrls.join("\n")) : newUrls.join("\n");
-        if (statusEl) statusEl.textContent = `✅ 已成功上传 ${newUrls.length} 张图片并填入链接！`;
+        if (statusEl) statusEl.textContent = `✅ 已成功上传 ${newUrls.length} 个附件并填入链接！`;
       }
     }
 
