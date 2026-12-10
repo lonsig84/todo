@@ -751,41 +751,77 @@
       });
     }
 
+    function xhrPutFile(uploadUrl, file, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && onProgress) {
+            onProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText || "{}"));
+            } catch {
+              reject(new Error("解析 Drive 返回结果失败"));
+            }
+          } else {
+            reject(new Error("Drive 直传失败 (" + xhr.status + ")"));
+          }
+        };
+        xhr.onerror = () => reject(new Error("网络错误，直传中断"));
+        xhr.send(file);
+      });
+    }
+
     async function handleImageFiles(files, targetInput, statusEl, listEl) {
       if (!files || files.length === 0) return;
-      if (statusEl) statusEl.textContent = `正在上传 ${files.length} 个附件到 Google Drive...`;
       const newUrls = [];
       for (const file of files) {
         try {
           const isImg = file.type && file.type.startsWith("image/");
-          let b64 = "";
-          let mimeType = file.type || "application/octet-stream";
+          const mimeType = file.type || "application/octet-stream";
           const filename = file.name || (isImg ? `photo_${Date.now()}.jpg` : `file_${Date.now()}`);
+          let outUrl = "";
           if (isImg) {
-            b64 = await compressImage(file);
-            mimeType = "image/jpeg";
+            if (statusEl) statusEl.textContent = `正在压缩并上传图片 ${filename}...`;
+            const b64 = await compressImage(file);
+            const out = await callGas("uploadImage", {
+              filename: filename,
+              mimeType: "image/jpeg",
+              base64Data: b64
+            });
+            outUrl = out.url;
           } else {
-            if (file.size > 15 * 1024 * 1024) {
-              throw new Error("单个文件请勿超过 15 MB");
-            }
-            b64 = await readFileAsBase64(file);
+            if (statusEl) statusEl.textContent = `正在申请直传通道 (${filename})...`;
+            const initRes = await callGas("initResumableUpload", {
+              filename: filename,
+              mimeType: mimeType,
+              origin: location.origin
+            });
+            const putRes = await xhrPutFile(initRes.uploadUrl, file, (pct) => {
+              const msg = `正在直传 ${filename} (${pct}%)...`;
+              if (statusEl) statusEl.textContent = msg;
+              else showToast(msg);
+            });
+            const shareRes = await callGas("shareFile", { fileId: putRes.id });
+            outUrl = shareRes.url;
           }
-          const out = await callGas("uploadImage", {
-            filename: filename,
-            mimeType: mimeType,
-            base64Data: b64
-          });
-          newUrls.push(out.url);
+          newUrls.push(outUrl);
           if (listEl) {
             const chip = document.createElement("a");
             chip.className = "img-chip";
-            chip.href = out.url;
+            chip.href = outUrl;
             chip.target = "_blank";
             chip.textContent = isImg ? "🖼️ 已传 Drive" : `📎 ${filename}`;
             listEl.appendChild(chip);
           }
         } catch (err) {
           showToast("上传失败：" + err.message);
+          if (statusEl) statusEl.textContent = "❌ 上传失败：" + err.message;
         }
       }
       if (newUrls.length > 0) {
