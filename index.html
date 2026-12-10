@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>义乐华小 · 手机待办</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text y='.9em' x='50%' text-anchor='middle' font-size='64'>📋</text></svg>" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #16a34a;
+      --purple: #7c3aed;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: #fff;
+      padding: 14px 16px 12px;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.25);
+    }
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:active { opacity: 0.75; }
+    .search-wrap {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+    .search-input {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--text);
+      outline: none;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 12px 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .list {
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 13px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+    .card.done { opacity: 0.62; }
+    .chk-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 2px solid #94a3b8;
+      background: #fff;
+      flex-shrink: 0;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      cursor: pointer;
+      color: #fff;
+    }
+    .chk-btn.checked {
+      background: var(--ok);
+      border-color: var(--ok);
+    }
+    .card-body {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .card.done .card-title { text-decoration: line-through; }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .badge.urgent { background: #fef2f2; color: var(--danger); }
+    .badge.week { background: #fffbeb; color: var(--warn); }
+    .badge.ai-proposed { background: #eff6ff; color: var(--primary); }
+    .badge.ai-need { background: #fef3c7; color: #b45309; }
+    .badge.ai-approved { background: #f3e8ff; color: var(--purple); }
+    .badge.ai-done { background: #dcfce7; color: var(--ok); }
+    .card-snippet {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: 20px;
+      z-index: 30;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .fab:active { transform: scale(0.96); }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 16px;
+      font-size: 14px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 26px;
+      animation: slideUp 0.18s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .modal-head h2 { margin: 0; font-size: 17px; }
+    .close-btn {
+      background: #f1f5f9;
+      border: none;
+      border-radius: 999px;
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .input, .textarea, .select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    .textarea { min-height: 84px; resize: vertical; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .btn-soft { background: var(--primary-light); border-color: #bfdbfe; color: #1d4ed8; }
+    .btn-block { width: 100%; }
+    .quick-tools {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .img-preview-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .img-chip {
+      font-size: 12px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 4px 8px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ai-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      margin-bottom: 10px;
+    }
+    .lock-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(160deg, #eff6ff, #f8fafc);
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 22px 18px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+      border: 1px solid var(--border);
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 80;
+      display: none;
+      max-width: 88vw;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- 锁屏 / 配置界面 -->
+  <div id="lockScreen" class="lock-screen" style="display:none;">
+    <div class="lock-card">
+      <h2 style="margin:0 0 6px;font-size:20px;">📋 义乐华小 · 手机待办</h2>
+      <p style="margin:0 0 16px;font-size:13px;color:var(--muted);">首次使用请输入 GAS 接口地址与访问口令（仅保存在本机浏览器）。</p>
+      <div class="field">
+        <label>GAS Web App 接口网址</label>
+        <input id="cfgGasUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label>访问口令 (PIN)</label>
+        <input id="cfgPin" class="input" type="password" inputmode="numeric" placeholder="输入您设定的 PIN 码" />
+      </div>
+      <button id="btnUnlock" class="btn btn-primary btn-block">🔓 连接并加载待办</button>
+      <div id="lockErr" style="margin-top:10px;font-size:13px;color:var(--danger);"></div>
+    </div>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="appMain" style="display:none;">
+    <header class="topbar">
+      <div class="topbar-row">
+        <h1>📋 义乐华小待办</h1>
+        <div class="topbar-actions">
+          <button id="btnRefresh" class="icon-btn">🔄 刷新</button>
+          <button id="btnSettings" class="icon-btn">⚙️ 设置</button>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" class="search-input" type="search" placeholder="搜索待办标题、备注..." />
+      </div>
+    </header>
+
+    <div class="tabs" id="tabsBar">
+      <button class="tab active" data-tab="active">🔥 待处理 (<span id="cntActive">0</span>)</button>
+      <button class="tab" data-tab="ai">🤖 AI 协作 (<span id="cntAi">0</span>)</button>
+      <button class="tab" data-tab="done">✅ 已完成 (<span id="cntDone">0</span>)</button>
+      <button class="tab" data-tab="all">📋 全部</button>
+    </div>
+
+    <main class="list" id="taskList"></main>
+
+    <button id="btnOpenAdd" class="fab">＋ 新增待办</button>
+  </div>
+
+  <!-- 新增待办弹窗 -->
+  <div id="addModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>➕ 新增手机待办</h2>
+        <button class="close-btn" onclick="closeModal('addModal')">✕</button>
+      </div>
+
+      <div class="quick-tools">
+        <button type="button" id="btnPasteWa" class="btn btn-soft" style="flex:1;">📋 粘贴 WhatsApp 信息</button>
+        <label class="btn btn-soft" style="flex:1;cursor:pointer;">
+          📷 上传图片/截图
+          <input id="addImgInput" type="file" accept="image/*" multiple style="display:none;" />
+        </label>
+      </div>
+      <div id="addImgStatus" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+      <div id="addImgList" class="img-preview-list"></div>
+
+      <div class="field">
+        <label>待办标题 *</label>
+        <input id="addTitle" class="input" placeholder="输入待办事项（也可直接用语音输入）" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>优先级</label>
+          <select id="addSection" class="select">
+            <option value="urgent">🔴 紧急 / 本周优先</option>
+            <option value="week">🟡 本周安排</option>
+            <option value="later">⚪ 稍后处理</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>分类</label>
+          <select id="addCategory" class="select">
+            <option value="行政事务">行政事务</option>
+            <option value="教学">教学</option>
+            <option value="活动">活动</option>
+            <option value="常规">常规</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>目标日期</label>
+          <input id="addDueDate" class="input" type="date" />
+        </div>
+        <div class="field">
+          <label>是否需要 AI 协助</label>
+          <select id="addAiStatus" class="select">
+            <option value="none">普通待办（无需 AI）</option>
+            <option value="need_proposal">🤖 交给 AI 先出方案</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>备注 / WhatsApp 原文</label>
+        <textarea id="addNotes" class="textarea" placeholder="可粘贴通知原文、细节说明..."></textarea>
+      </div>
+      <div class="field">
+        <label>关联资料 / 图片链接</label>
+        <input id="addRefPath" class="input" placeholder="自动填入上传的 Drive 图片链接，或手动粘贴网址" />
+      </div>
+      <button id="btnSubmitAdd" class="btn btn-primary btn-block">☁️ 保存到 Notion</button>
+    </div>
+  </div>
+
+  <!-- 详情 / 编辑弹窗 -->
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>📝 待办详情</h2>
+        <button class="close-btn" onclick="closeModal('detailModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>待办标题</label>
+        <input id="detTitle" class="input" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>优先级</label>
+          <select id="detSection" class="select">
+            <option value="urgent">🔴 紧急 / 本周优先</option>
+            <option value="week">🟡 本周安排</option>
+            <option value="later">⚪ 稍后处理</option>
+            <option value="done">✅ 已完成</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>目标日期</label>
+          <input id="detDueDate" class="input" type="date" />
+        </div>
+      </div>
+      <div class="field">
+        <label>备注</label>
+        <textarea id="detNotes" class="textarea"></textarea>
+      </div>
+      <div class="field">
+        <label>关联资料 / 附件链接</label>
+        <div style="display:flex;gap:8px;">
+          <input id="detRefPath" class="input" style="flex:1;" />
+          <a id="detRefOpen" class="btn btn-soft" href="#" target="_blank" style="display:none;text-decoration:none;">打开</a>
+        </div>
+        <label class="btn btn-soft" style="margin-top:8px;width:100%;cursor:pointer;">
+          📷 补充上传图片到此待办
+          <input id="detImgInput" type="file" accept="image/*" multiple style="display:none;" />
+        </label>
+      </div>
+
+      <div id="detAiWrap" style="display:none;">
+        <div class="field">
+          <label>💡 AI 建议方案</label>
+          <div id="detAiProposal" class="ai-box"></div>
+        </div>
+        <div class="field">
+          <label>💬 老师确认 / 指示</label>
+          <textarea id="detFeedback" class="textarea" style="min-height:60px;" placeholder="输入您的确认或修改意见..."></textarea>
+        </div>
+        <button id="btnApproveAi" type="button" class="btn btn-ok btn-block" style="margin-bottom:10px;">👍 确认 AI 方案（回电脑可执行）</button>
+      </div>
+
+      <button id="btnSaveDetail" class="btn btn-primary btn-block">💾 更新到 Notion</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwoop77lWi1OxZ34lnPAxvcIy9BrCYv47vOz_i8znTRrdiSsXX0VoVTLv8DbE__tWDm/exec";
+    const STORAGE_KEY = "sjkc_todo_mobile_cfg_v1";
+    const state = {
+      gasUrl: "",
+      pin: "",
+      tasks: [],
+      tab: "active",
+      search: "",
+      currentPageId: null,
+      uploadedUrls: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function openModal(id) { $(id).classList.add("open"); }
+    function closeModal(id) { $(id).classList.remove("open"); }
+
+    function loadCfg() {
+      const params = new URLSearchParams(location.search);
+      const urlParam = params.get("gas") || "";
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch {}
+      state.gasUrl = (urlParam || saved.gasUrl || DEFAULT_GAS_URL).trim();
+      state.pin = (saved.pin || "").trim();
+      $("cfgGasUrl").value = state.gasUrl;
+      $("cfgPin").value = state.pin;
+    }
+
+    function saveCfg() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ gasUrl: state.gasUrl, pin: state.pin }));
+    }
+
+    async function callGas(action, extra = {}) {
+      if (!state.gasUrl || !state.pin) throw new Error("请先配置 GAS 地址和 PIN");
+      const res = await fetch(state.gasUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({ pin: state.pin, action }, extra))
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "请求失败");
+      return data;
+    }
+
+    async function fetchTasks(silent = false) {
+      if (!silent) showToast("正在从 Notion 同步...");
+      try {
+        const res = await callGas("list");
+        state.tasks = Array.isArray(res.tasks) ? res.tasks : [];
+        render();
+        if (!silent) showToast(`已同步 ${state.tasks.length} 条待办`);
+      } catch (err) {
+        showToast("同步失败：" + err.message);
+      }
+    }
+
+    function getAiBadge(aiStatus) {
+      if (aiStatus === "need_proposal") return `<span class="badge ai-need">🤖 待 AI 提议</span>`;
+      if (aiStatus === "proposed") return `<span class="badge ai-proposed">💡 AI 已出建议</span>`;
+      if (aiStatus === "approved") return `<span class="badge ai-approved">✅ 已确认待执行</span>`;
+      if (aiStatus === "done") return `<span class="badge ai-done">🏁 AI 已交付</span>`;
+      return "";
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function render() {
+      const visibleTasks = state.tasks.filter(t => !t.archived);
+      const activeTasks = visibleTasks.filter(t => !t.completed);
+      const aiTasks = visibleTasks.filter(t => t.aiStatus && t.aiStatus !== "none" && !t.completed);
+      const doneTasks = visibleTasks.filter(t => t.completed);
+
+      $("cntActive").textContent = activeTasks.length;
+      $("cntAi").textContent = aiTasks.length;
+      $("cntDone").textContent = doneTasks.length;
+
+      let list = visibleTasks;
+      if (state.tab === "active") list = activeTasks;
+      else if (state.tab === "ai") list = aiTasks;
+      else if (state.tab === "done") list = doneTasks;
+
+      const q = state.search.trim().toLowerCase();
+      if (q) {
+        list = list.filter(t =>
+          (t.title || "").toLowerCase().includes(q) ||
+          (t.notes || "").toLowerCase().includes(q) ||
+          (t.category || "").toLowerCase().includes(q)
+        );
+      }
+
+      const secOrder = { urgent: 0, week: 1, later: 2, done: 3 };
+      list = list.slice().sort((a, b) => {
+        if (Boolean(a.completed) !== Boolean(b.completed)) return a.completed ? 1 : -1;
+        const sa = secOrder[a.section] ?? 2;
+        const sb = secOrder[b.section] ?? 2;
+        if (sa !== sb) return sa - sb;
+        return (a.dueDate || "9999-99-99").localeCompare(b.dueDate || "9999-99-99");
+      });
+
+      if (list.length === 0) {
+        $("taskList").innerHTML = `<div class="empty">当前分类暂无待办 ✨</div>`;
+        return;
+      }
+
+      $("taskList").innerHTML = list.map(t => {
+        const secBadge = t.section === "urgent" ? `<span class="badge urgent">🔴 紧急</span>` :
+                         t.section === "week" ? `<span class="badge week">🟡 本周</span>` : "";
+        const dateBadge = t.dueDate ? `<span class="badge">📅 ${escapeHtml(t.dueDate)}</span>` : "";
+        const catBadge = t.category ? `<span class="badge">${escapeHtml(t.category)}</span>` : "";
+        const hasLink = (t.refPath || "").includes("http");
+        const linkBadge = hasLink ? `<span class="badge">🖼️ 有附件</span>` : "";
+        const snippet = t.notes || t.aiProposal || "";
+
+        return `
+          <div class="card ${t.completed ? "done" : ""}">
+            <button class="chk-btn ${t.completed ? "checked" : ""}" onclick="toggleComplete('${t.pageId}')">${t.completed ? "✓" : ""}</button>
+            <div class="card-body" onclick="openDetail('${t.pageId}')">
+              <div class="card-title">${escapeHtml(t.title)}</div>
+              <div class="badges">${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${catBadge}${linkBadge}</div>
+              ${snippet ? `<div class="card-snippet">${escapeHtml(snippet)}</div>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function toggleComplete(pageId) {
+      const t = state.tasks.find(x => x.pageId === pageId);
+      if (!t) return;
+      const next = !t.completed;
+      t.completed = next;
+      t.updatedAt = new Date().toISOString();
+      render();
+      try {
+        await callGas("update", { pageId, patch: { completed: next, updatedAt: t.updatedAt } });
+        showToast(next ? "已完成并同步 Notion" : "已恢复未完成");
+      } catch (err) {
+        t.completed = !next;
+        render();
+        showToast("更新失败：" + err.message);
+      }
+    }
+
+    function openDetail(pageId) {
+      const t = state.tasks.find(x => x.pageId === pageId);
+      if (!t) return;
+      state.currentPageId = pageId;
+      $("detTitle").value = t.title || "";
+      $("detSection").value = t.section || "urgent";
+      $("detDueDate").value = t.dueDate || "";
+      $("detNotes").value = t.notes || "";
+      $("detRefPath").value = t.refPath || "";
+
+      const firstUrlMatch = (t.refPath || "").match(/https?:\/\/\S+/);
+      if (firstUrlMatch) {
+        $("detRefOpen").href = firstUrlMatch[0];
+        $("detRefOpen").style.display = "inline-flex";
+      } else {
+        $("detRefOpen").style.display = "none";
+      }
+
+      if (t.aiProposal || (t.aiStatus && t.aiStatus !== "none")) {
+        $("detAiWrap").style.display = "block";
+        $("detAiProposal").textContent = t.aiProposal || "（AI 尚未生成建议）";
+        $("detFeedback").value = t.userFeedback || "";
+      } else {
+        $("detAiWrap").style.display = "none";
+      }
+      openModal("detailModal");
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("解析图片失败"));
+          img.onload = () => {
+            const maxW = 1280;
+            let w = img.width, h = img.height;
+            if (w > maxW) {
+              h = Math.round(h * (maxW / w));
+              w = maxW;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+            resolve(dataUrl.split(",")[1]);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageFiles(files, targetInput, statusEl, listEl) {
+      if (!files || files.length === 0) return;
+      if (statusEl) statusEl.textContent = `正在压缩并上传 ${files.length} 张图片到 Google Drive...`;
+      const newUrls = [];
+      for (const file of files) {
+        try {
+          const b64 = await compressImage(file);
+          const out = await callGas("uploadImage", {
+            filename: file.name || `photo_${Date.now()}.jpg`,
+            mimeType: "image/jpeg",
+            base64Data: b64
+          });
+          newUrls.push(out.url);
+          if (listEl) {
+            const chip = document.createElement("a");
+            chip.className = "img-chip";
+            chip.href = out.url;
+            chip.target = "_blank";
+            chip.textContent = "🖼️ 已传 Drive";
+            listEl.appendChild(chip);
+          }
+        } catch (err) {
+          showToast("图片上传失败：" + err.message);
+        }
+      }
+      if (newUrls.length > 0) {
+        const prev = targetInput.value.trim();
+        targetInput.value = prev ? (prev + "\n" + newUrls.join("\n")) : newUrls.join("\n");
+        if (statusEl) statusEl.textContent = `✅ 已成功上传 ${newUrls.length} 张图片并填入链接！`;
+      }
+    }
+
+    $("btnUnlock").onclick = async () => {
+      state.gasUrl = $("cfgGasUrl").value.trim();
+      state.pin = $("cfgPin").value.trim();
+      $("lockErr").textContent = "";
+      try {
+        $("btnUnlock").disabled = true;
+        $("btnUnlock").textContent = "验证中...";
+        await callGas("ping");
+        saveCfg();
+        $("lockScreen").style.display = "none";
+        $("appMain").style.display = "block";
+        await fetchTasks(true);
+      } catch (err) {
+        $("lockErr").textContent = "连接失败：" + err.message;
+      } finally {
+        $("btnUnlock").disabled = false;
+        $("btnUnlock").textContent = "🔓 连接并加载待办";
+      }
+    };
+
+    $("btnRefresh").onclick = () => fetchTasks(false);
+    $("btnSettings").onclick = () => {
+      $("appMain").style.display = "none";
+      $("lockScreen").style.display = "flex";
+    };
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      render();
+    });
+
+    document.querySelectorAll("#tabsBar .tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#tabsBar .tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.tab = btn.dataset.tab;
+        render();
+      };
+    });
+
+    $("btnOpenAdd").onclick = () => {
+      $("addTitle").value = "";
+      $("addNotes").value = "";
+      $("addRefPath").value = "";
+      $("addDueDate").value = "";
+      $("addImgStatus").textContent = "";
+      $("addImgList").innerHTML = "";
+      openModal("addModal");
+    };
+
+    $("btnPasteWa").onclick = async () => {
+      try {
+        const text = (await navigator.clipboard.readText() || "").trim();
+        if (!text) {
+          showToast("剪贴板是空的，请先在 WhatsApp 复制消息");
+          return;
+        }
+        const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const firstLine = (lines[0] || text).slice(0, 48);
+        if (!$("addTitle").value.trim()) $("addTitle").value = firstLine;
+        const prevNotes = $("addNotes").value.trim();
+        $("addNotes").value = prevNotes ? (prevNotes + "\n\n" + text) : text;
+        showToast("已识别 WhatsApp 内容！");
+      } catch {
+        showToast("浏览器未授予剪贴板权限，请长按下方输入框手动粘贴");
+      }
+    };
+
+    $("addImgInput").onchange = (e) => handleImageFiles(e.target.files, $("addRefPath"), $("addImgStatus"), $("addImgList"));
+    $("detImgInput").onchange = (e) => handleImageFiles(e.target.files, $("detRefPath"), null, null);
+
+    $("btnSubmitAdd").onclick = async () => {
+      const title = $("addTitle").value.trim();
+      if (!title) { showToast("请输入待办标题"); return; }
+      $("btnSubmitAdd").disabled = true;
+      $("btnSubmitAdd").textContent = "保存中...";
+      try {
+        const now = new Date().toISOString();
+        const task = {
+          title,
+          section: $("addSection").value,
+          category: $("addCategory").value,
+          dueDate: $("addDueDate").value,
+          aiStatus: $("addAiStatus").value,
+          notes: $("addNotes").value.trim(),
+          refPath: $("addRefPath").value.trim(),
+          completed: false,
+          source: "手机端",
+          updatedAt: now
+        };
+        const res = await callGas("create", { task });
+        state.tasks.unshift(res.task);
+        render();
+        closeModal("addModal");
+        showToast("✅ 已保存到 Notion！");
+      } catch (err) {
+        showToast("保存失败：" + err.message);
+      } finally {
+        $("btnSubmitAdd").disabled = false;
+        $("btnSubmitAdd").textContent = "☁️ 保存到 Notion";
+      }
+    };
+
+    async function saveDetail(approveAi = false) {
+      const pageId = state.currentPageId;
+      if (!pageId) return;
+      const now = new Date().toISOString();
+      const patch = {
+        title: $("detTitle").value.trim(),
+        section: $("detSection").value,
+        dueDate: $("detDueDate").value,
+        notes: $("detNotes").value.trim(),
+        refPath: $("detRefPath").value.trim(),
+        userFeedback: $("detFeedback").value.trim(),
+        updatedAt: now
+      };
+      if (approveAi) patch.aiStatus = "approved";
+
+      $("btnSaveDetail").disabled = true;
+      try {
+        const res = await callGas("update", { pageId, patch });
+        const idx = state.tasks.findIndex(x => x.pageId === pageId);
+        if (idx >= 0) state.tasks[idx] = res.task;
+        render();
+        closeModal("detailModal");
+        showToast(approveAi ? "👍 已确认 AI 方案并同步 Notion" : "✅ 已更新到 Notion");
+      } catch (err) {
+        showToast("更新失败：" + err.message);
+      } finally {
+        $("btnSaveDetail").disabled = false;
+      }
+    }
+
+    $("btnSaveDetail").onclick = () => saveDetail(false);
+    $("btnApproveAi").onclick = () => saveDetail(true);
+
+    // 启动
+    (async function init() {
+      loadCfg();
+      if (state.gasUrl && state.pin) {
+        try {
+          await callGas("ping");
+          $("appMain").style.display = "block";
+          await fetchTasks(true);
+          return;
+        } catch {}
+      }
+      $("lockScreen").style.display = "flex";
+    })();
+  </script>
+</body>
+</html>
