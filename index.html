@@ -840,6 +840,20 @@
 
     $("addImgInput").onchange = (e) => handleImageFiles(e.target.files, $("addRefPath"), $("addImgStatus"), $("addImgList"));
     $("detImgInput").onchange = (e) => handleImageFiles(e.target.files, $("detRefPath"), null, null);
+    $("addModal").addEventListener("paste", (e) => {
+      const files = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith("image/"));
+      if (files.length > 0) {
+        e.preventDefault();
+        handleImageFiles(files, $("addRefPath"), $("addImgStatus"), $("addImgList"));
+      }
+    });
+    $("detailModal").addEventListener("paste", (e) => {
+      const files = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith("image/"));
+      if (files.length > 0) {
+        e.preventDefault();
+        handleImageFiles(files, $("detRefPath"), null, null);
+      }
+    });
 
     $("btnSubmitAdd").onclick = async () => {
       const title = $("addTitle").value.trim();
