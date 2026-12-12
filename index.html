@@ -392,6 +392,7 @@
 
     <div class="tabs" id="tabsBar">
       <button class="tab active" data-tab="active">🔥 待处理 (<span id="cntActive">0</span>)</button>
+      <button class="tab" data-tab="today">📅 今日任务 (<span id="cntToday">0</span>)</button>
       <button class="tab" data-tab="ai">🤖 AI 协作 (<span id="cntAi">0</span>)</button>
       <button class="tab" data-tab="done">✅ 已完成 (<span id="cntDone">0</span>)</button>
       <button class="tab" data-tab="all">📋 全部</button>
@@ -646,18 +647,27 @@
       return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
+    function getLocalTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
     function render() {
+      const todayStr = getLocalTodayStr();
       const visibleTasks = state.tasks.filter(t => !t.archived);
       const activeTasks = visibleTasks.filter(t => !t.completed);
+      const todayTasks = activeTasks.filter(t => !t.dueDate || t.dueDate <= todayStr);
       const aiTasks = visibleTasks.filter(t => t.aiStatus && t.aiStatus !== "none" && !t.completed);
       const doneTasks = visibleTasks.filter(t => t.completed);
 
       $("cntActive").textContent = activeTasks.length;
+      $("cntToday").textContent = todayTasks.length;
       $("cntAi").textContent = aiTasks.length;
       $("cntDone").textContent = doneTasks.length;
 
       let list = visibleTasks;
       if (state.tab === "active") list = activeTasks;
+      else if (state.tab === "today") list = todayTasks;
       else if (state.tab === "ai") list = aiTasks;
       else if (state.tab === "done") list = doneTasks;
 
@@ -679,6 +689,11 @@
       list = list.slice().sort((a, b) => {
         if (state.tab === "done") return getDoneMs(b) - getDoneMs(a);
         if (Boolean(a.completed) !== Boolean(b.completed)) return a.completed ? 1 : -1;
+        if (state.tab === "today") {
+          const dCmp = (a.dueDate || "9999-99-99").localeCompare(b.dueDate || "9999-99-99");
+          if (dCmp !== 0) return dCmp;
+          return (secOrder[a.section] ?? 2) - (secOrder[b.section] ?? 2);
+        }
         const sa = secOrder[a.section] ?? 2;
         const sb = secOrder[b.section] ?? 2;
         if (sa !== sb) return sa - sb;
