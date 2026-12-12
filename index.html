@@ -473,57 +473,97 @@
   <div id="detailModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-head">
-        <h2>📝 待办详情</h2>
+        <h2 id="detailModalTitle">📋 待办详情</h2>
         <button class="close-btn" onclick="closeModal('detailModal')">✕</button>
       </div>
-      <div class="field">
-        <label>待办标题</label>
-        <input id="detTitle" class="input" />
+
+      <!-- 只读查看模式（点击卡片默认显示） -->
+      <div id="detailViewMode">
+        <div id="viewTitle" style="font-size:17px;font-weight:700;line-height:1.45;margin-bottom:8px;word-break:break-word;"></div>
+        <div id="viewBadges" class="badges" style="margin-bottom:12px;"></div>
+
+        <div id="viewNotesWrap" class="field" style="display:none;">
+          <label>📝 备注 / 详情</label>
+          <div id="viewNotes" class="ai-box" style="background:#fff;margin-bottom:0;word-break:break-word;"></div>
+        </div>
+
+        <div id="viewRefWrap" class="field" style="display:none;">
+          <label>📎 关联资料 / 附件</label>
+          <div id="viewRefLinks" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+
+        <div id="viewAiWrap" style="display:none;">
+          <div class="field">
+            <label>💡 AI 建议方案</label>
+            <div id="viewAiProposal" class="ai-box" style="margin-bottom:0;word-break:break-word;"></div>
+          </div>
+          <div id="viewFeedbackWrap" class="field" style="display:none;margin-top:10px;">
+            <label>💬 老师确认 / 指示</label>
+            <div id="viewFeedback" class="ai-box" style="background:#eff6ff;border-color:#bfdbfe;margin-bottom:0;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button id="btnEnterEdit" type="button" class="btn btn-primary" style="flex:1;">✏️ 编辑</button>
+          <button id="btnViewToggleDone" type="button" class="btn" style="flex:1;">✅ 标记完成</button>
+        </div>
+        <button id="btnViewApproveAi" type="button" class="btn btn-ok btn-block" style="display:none;margin-top:8px;">👍 快速确认 AI 方案</button>
       </div>
-      <div class="row-2">
+
+      <!-- 编辑模式（点击「✏️ 编辑」后切换） -->
+      <div id="detailEditMode" style="display:none;">
         <div class="field">
-          <label>优先级</label>
-          <select id="detSection" class="select">
-            <option value="urgent">🔴 紧急 / 本周优先</option>
-            <option value="week">🟡 本周安排</option>
-            <option value="later">⚪ 稍后处理</option>
-            <option value="done">✅ 已完成</option>
-          </select>
+          <label>待办标题</label>
+          <input id="detTitle" class="input" />
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>优先级</label>
+            <select id="detSection" class="select">
+              <option value="urgent">🔴 紧急 / 本周优先</option>
+              <option value="week">🟡 本周安排</option>
+              <option value="later">⚪ 稍后处理</option>
+              <option value="done">✅ 已完成</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>目标日期</label>
+            <input id="detDueDate" class="input" type="date" />
+          </div>
         </div>
         <div class="field">
-          <label>目标日期</label>
-          <input id="detDueDate" class="input" type="date" />
+          <label>备注</label>
+          <textarea id="detNotes" class="textarea"></textarea>
         </div>
-      </div>
-      <div class="field">
-        <label>备注</label>
-        <textarea id="detNotes" class="textarea"></textarea>
-      </div>
-      <div class="field">
-        <label>关联资料 / 附件链接</label>
+        <div class="field">
+          <label>关联资料 / 附件链接</label>
+          <div style="display:flex;gap:8px;">
+            <input id="detRefPath" class="input" style="flex:1;" />
+            <a id="detRefOpen" class="btn btn-soft" href="#" target="_blank" style="display:none;text-decoration:none;">打开</a>
+          </div>
+          <label class="btn btn-soft" style="margin-top:8px;width:100%;cursor:pointer;">
+            📎 补充上传图片/文件到此待办
+            <input id="detImgInput" type="file" multiple style="display:none;" />
+          </label>
+        </div>
+
+        <div id="detAiWrap" style="display:none;">
+          <div class="field">
+            <label>💡 AI 建议方案</label>
+            <div id="detAiProposal" class="ai-box"></div>
+          </div>
+          <div class="field">
+            <label>💬 老师确认 / 指示</label>
+            <textarea id="detFeedback" class="textarea" style="min-height:60px;" placeholder="输入您的确认或修改意见..."></textarea>
+          </div>
+          <button id="btnApproveAi" type="button" class="btn btn-ok btn-block" style="margin-bottom:10px;">👍 确认 AI 方案（回电脑可执行）</button>
+        </div>
+
         <div style="display:flex;gap:8px;">
-          <input id="detRefPath" class="input" style="flex:1;" />
-          <a id="detRefOpen" class="btn btn-soft" href="#" target="_blank" style="display:none;text-decoration:none;">打开</a>
+          <button id="btnCancelEdit" type="button" class="btn" style="flex:1;">取消</button>
+          <button id="btnSaveDetail" type="button" class="btn btn-primary" style="flex:2;">💾 更新到 Notion</button>
         </div>
-        <label class="btn btn-soft" style="margin-top:8px;width:100%;cursor:pointer;">
-          📎 补充上传图片/文件到此待办
-          <input id="detImgInput" type="file" multiple style="display:none;" />
-        </label>
       </div>
-
-      <div id="detAiWrap" style="display:none;">
-        <div class="field">
-          <label>💡 AI 建议方案</label>
-          <div id="detAiProposal" class="ai-box"></div>
-        </div>
-        <div class="field">
-          <label>💬 老师确认 / 指示</label>
-          <textarea id="detFeedback" class="textarea" style="min-height:60px;" placeholder="输入您的确认或修改意见..."></textarea>
-        </div>
-        <button id="btnApproveAi" type="button" class="btn btn-ok btn-block" style="margin-bottom:10px;">👍 确认 AI 方案（回电脑可执行）</button>
-      </div>
-
-      <button id="btnSaveDetail" class="btn btn-primary btn-block">💾 更新到 Notion</button>
     </div>
   </div>
 
@@ -631,7 +671,13 @@
       }
 
       const secOrder = { urgent: 0, week: 1, later: 2, done: 3 };
+      const getDoneMs = (t) => {
+        const raw = t.completedAt || t.updatedAt || t.createdAt || t.dueDate || "";
+        const ms = raw ? Date.parse(raw) : 0;
+        return Number.isNaN(ms) ? 0 : ms;
+      };
       list = list.slice().sort((a, b) => {
+        if (state.tab === "done") return getDoneMs(b) - getDoneMs(a);
         if (Boolean(a.completed) !== Boolean(b.completed)) return a.completed ? 1 : -1;
         const sa = secOrder[a.section] ?? 2;
         const sb = secOrder[b.section] ?? 2;
@@ -648,6 +694,11 @@
         const secBadge = t.section === "urgent" ? `<span class="badge urgent">🔴 紧急</span>` :
                          t.section === "week" ? `<span class="badge week">🟡 本周</span>` : "";
         const dateBadge = t.dueDate ? `<span class="badge">📅 ${escapeHtml(t.dueDate)}</span>` : "";
+        const doneRaw = t.completedAt || t.updatedAt || "";
+        const doneDateObj = t.completed && doneRaw ? new Date(doneRaw) : null;
+        const doneBadge = doneDateObj && !Number.isNaN(doneDateObj.getTime())
+          ? `<span class="badge" style="background:#dcfce7;color:#166534;">✅ 完成于 ${doneDateObj.getFullYear()}-${String(doneDateObj.getMonth() + 1).padStart(2, "0")}-${String(doneDateObj.getDate()).padStart(2, "0")}</span>`
+          : "";
         const catBadge = t.category ? `<span class="badge">${escapeHtml(t.category)}</span>` : "";
         const hasLink = (t.refPath || "").includes("http");
         const linkBadge = hasLink ? `<span class="badge">🖼️ 有附件</span>` : "";
@@ -658,7 +709,7 @@
             <button class="chk-btn ${t.completed ? "checked" : ""}" onclick="toggleComplete('${t.pageId}')">${t.completed ? "✓" : ""}</button>
             <div class="card-body" onclick="openDetail('${t.pageId}')">
               <div class="card-title">${escapeHtml(t.title)}</div>
-              <div class="badges">${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${catBadge}${linkBadge}</div>
+              <div class="badges">${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${doneBadge}${catBadge}${linkBadge}</div>
               ${snippet ? `<div class="card-snippet">${escapeHtml(snippet)}</div>` : ""}
             </div>
           </div>
@@ -683,17 +734,82 @@
       }
     }
 
+    function linkifyHtml(str) {
+      return escapeHtml(str).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#2563eb;word-break:break-all;">$1</a>');
+    }
+
+    function setDetailMode(mode) {
+      const isEdit = mode === "edit";
+      $("detailViewMode").style.display = isEdit ? "none" : "block";
+      $("detailEditMode").style.display = isEdit ? "block" : "none";
+      $("detailModalTitle").textContent = isEdit ? "✏️ 编辑待办" : "📋 待办详情";
+    }
+
     function openDetail(pageId) {
       const t = state.tasks.find(x => x.pageId === pageId);
       if (!t) return;
       state.currentPageId = pageId;
+
+      // 填充只读查看模式
+      $("viewTitle").textContent = t.title || "";
+      const secBadge = t.section === "urgent" ? `<span class="badge urgent">🔴 紧急</span>` :
+                       t.section === "week" ? `<span class="badge week">🟡 本周</span>` :
+                       t.section === "done" ? `<span class="badge ai-done">✅ 已完成</span>` :
+                       `<span class="badge">⚪ 稍后</span>`;
+      const dateBadge = t.dueDate ? `<span class="badge">📅 ${escapeHtml(t.dueDate)}</span>` : "";
+      const catBadge = t.category ? `<span class="badge">${escapeHtml(t.category)}</span>` : "";
+      const statusBadge = t.completed ? `<span class="badge ai-done">已打卡完成</span>` : "";
+      $("viewBadges").innerHTML = `${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${catBadge}${statusBadge}`;
+
+      if (t.notes && t.notes.trim()) {
+        $("viewNotesWrap").style.display = "block";
+        $("viewNotes").innerHTML = linkifyHtml(t.notes.trim());
+      } else {
+        $("viewNotesWrap").style.display = "none";
+      }
+
+      const refRaw = (t.refPath || "").trim();
+      if (refRaw) {
+        $("viewRefWrap").style.display = "block";
+        const urls = refRaw.match(/https?:\/\/\S+/g) || [];
+        const nonUrlText = refRaw.replace(/https?:\/\/\S+/g, "").trim();
+        let html = urls.map((u, idx) =>
+          `<a class="btn btn-soft" href="${escapeHtml(u)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:13px;padding:7px 11px;">📎 打开附件 ${urls.length > 1 ? idx + 1 : ""}</a>`
+        ).join("");
+        if (nonUrlText) {
+          html += `<div style="width:100%;font-size:12px;color:var(--muted);word-break:break-all;">📁 ${escapeHtml(nonUrlText)}</div>`;
+        }
+        $("viewRefLinks").innerHTML = html;
+      } else {
+        $("viewRefWrap").style.display = "none";
+      }
+
+      const hasAi = Boolean(t.aiProposal || (t.aiStatus && t.aiStatus !== "none"));
+      if (hasAi) {
+        $("viewAiWrap").style.display = "block";
+        $("viewAiProposal").textContent = t.aiProposal || "（AI 尚未生成建议）";
+        if (t.userFeedback && t.userFeedback.trim()) {
+          $("viewFeedbackWrap").style.display = "block";
+          $("viewFeedback").textContent = t.userFeedback.trim();
+        } else {
+          $("viewFeedbackWrap").style.display = "none";
+        }
+        $("btnViewApproveAi").style.display = t.aiStatus === "proposed" ? "block" : "none";
+      } else {
+        $("viewAiWrap").style.display = "none";
+        $("btnViewApproveAi").style.display = "none";
+      }
+
+      $("btnViewToggleDone").textContent = t.completed ? "↩️ 恢复未完成" : "✅ 标记完成";
+
+      // 填充编辑模式表单
       $("detTitle").value = t.title || "";
       $("detSection").value = t.section || "urgent";
       $("detDueDate").value = t.dueDate || "";
       $("detNotes").value = t.notes || "";
       $("detRefPath").value = t.refPath || "";
 
-      const firstUrlMatch = (t.refPath || "").match(/https?:\/\/\S+/);
+      const firstUrlMatch = refRaw.match(/https?:\/\/\S+/);
       if (firstUrlMatch) {
         $("detRefOpen").href = firstUrlMatch[0];
         $("detRefOpen").style.display = "inline-flex";
@@ -701,13 +817,15 @@
         $("detRefOpen").style.display = "none";
       }
 
-      if (t.aiProposal || (t.aiStatus && t.aiStatus !== "none")) {
+      if (hasAi) {
         $("detAiWrap").style.display = "block";
         $("detAiProposal").textContent = t.aiProposal || "（AI 尚未生成建议）";
         $("detFeedback").value = t.userFeedback || "";
       } else {
         $("detAiWrap").style.display = "none";
       }
+
+      setDetailMode("view");
       openModal("detailModal");
     }
 
@@ -980,6 +1098,14 @@
 
     $("btnSaveDetail").onclick = () => saveDetail(false);
     $("btnApproveAi").onclick = () => saveDetail(true);
+    $("btnEnterEdit").onclick = () => setDetailMode("edit");
+    $("btnCancelEdit").onclick = () => setDetailMode("view");
+    $("btnViewToggleDone").onclick = async () => {
+      if (!state.currentPageId) return;
+      await toggleComplete(state.currentPageId);
+      openDetail(state.currentPageId);
+    };
+    $("btnViewApproveAi").onclick = () => saveDetail(true);
 
     // 启动
     (async function init() {
