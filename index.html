@@ -505,7 +505,7 @@
 
         <div style="display:flex;gap:8px;margin-top:14px;">
           <button id="btnEnterEdit" type="button" class="btn btn-primary" style="flex:1;">✏️ 编辑</button>
-          <button id="btnViewToggleDone" type="button" class="btn" style="flex:1;">✅ 标记完成</button>
+          <button id="btnViewClose" type="button" class="btn" style="flex:1;" onclick="closeModal('detailModal')">关闭</button>
         </div>
         <button id="btnViewApproveAi" type="button" class="btn btn-ok btn-block" style="display:none;margin-top:8px;">👍 快速确认 AI 方案</button>
       </div>
@@ -799,8 +799,6 @@
         $("viewAiWrap").style.display = "none";
         $("btnViewApproveAi").style.display = "none";
       }
-
-      $("btnViewToggleDone").textContent = t.completed ? "↩️ 恢复未完成" : "✅ 标记完成";
 
       // 填充编辑模式表单
       $("detTitle").value = t.title || "";
@@ -1100,11 +1098,6 @@
     $("btnApproveAi").onclick = () => saveDetail(true);
     $("btnEnterEdit").onclick = () => setDetailMode("edit");
     $("btnCancelEdit").onclick = () => setDetailMode("view");
-    $("btnViewToggleDone").onclick = async () => {
-      if (!state.currentPageId) return;
-      await toggleComplete(state.currentPageId);
-      openDetail(state.currentPageId);
-    };
     $("btnViewApproveAi").onclick = () => saveDetail(true);
 
     // 启动
