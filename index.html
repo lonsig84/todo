@@ -472,6 +472,10 @@
         <label>关联资料 / 图片链接</label>
         <input id="addRefPath" class="input" placeholder="自动填入上传的 Drive 图片链接，或手动粘贴网址" />
       </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);margin-bottom:12px;cursor:pointer;">
+        <input type="checkbox" id="addDeleteDriveOnDone" />
+        <span>🗑️ 完成后删除 Google Drive 相关图片/文件（移入回收站）</span>
+      </label>
       <button id="btnSubmitAdd" class="btn btn-primary btn-block">☁️ 保存到 Notion</button>
     </div>
   </div>
@@ -555,6 +559,10 @@
           <label class="btn btn-soft" style="margin-top:8px;width:100%;cursor:pointer;">
             📎 补充上传图片/文件到此待办
             <input id="detImgInput" type="file" multiple style="display:none;" />
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);margin-top:8px;cursor:pointer;">
+            <input type="checkbox" id="detDeleteDriveOnDone" />
+            <span>🗑️ 完成后删除 Google Drive 相关图片/文件（移入回收站）</span>
           </label>
         </div>
 
@@ -727,6 +735,7 @@
         const catBadge = t.category ? `<span class="badge">${escapeHtml(t.category)}</span>` : "";
         const hasLink = (t.refPath || "").includes("http");
         const linkBadge = hasLink ? `<span class="badge">🖼️ 有附件</span>` : "";
+        const delDriveBadge = t.deleteDriveOnDone ? `<span class="badge" style="background:#fee2e2;color:#b91c1c;">🗑️ 完成删Drive</span>` : "";
         const snippet = t.notes || t.aiProposal || "";
 
         return `
@@ -734,7 +743,7 @@
             <button class="chk-btn ${t.completed ? "checked" : ""}" onclick="toggleComplete('${t.pageId}')">${t.completed ? "✓" : ""}</button>
             <div class="card-body" onclick="openDetail('${t.pageId}')">
               <div class="card-title">${escapeHtml(t.title)}</div>
-              <div class="badges">${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${doneBadge}${catBadge}${linkBadge}</div>
+              <div class="badges">${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${doneBadge}${catBadge}${linkBadge}${delDriveBadge}</div>
               ${snippet ? `<div class="card-snippet">${escapeHtml(snippet)}</div>` : ""}
             </div>
           </div>
@@ -751,6 +760,16 @@
       render();
       try {
         await callGas("update", { pageId, patch: { completed: next, updatedAt: t.updatedAt } });
+        if (next && t.deleteDriveOnDone) {
+          const combined = (t.refPath || "") + "\n" + (t.notes || "");
+          if (/drive\.google\.com/i.test(combined)) {
+            const tr = await callGas("trashDriveFiles", { text: combined });
+            if (tr.trashedCount > 0) {
+              showToast(`已完成并清理 ${tr.trashedCount} 个 Drive 附件（已移入回收站）`);
+              return;
+            }
+          }
+        }
         showToast(next ? "已完成并同步 Notion" : "已恢复未完成");
       } catch (err) {
         t.completed = !next;
@@ -784,7 +803,8 @@
       const dateBadge = t.dueDate ? `<span class="badge">📅 ${escapeHtml(t.dueDate)}</span>` : "";
       const catBadge = t.category ? `<span class="badge">${escapeHtml(t.category)}</span>` : "";
       const statusBadge = t.completed ? `<span class="badge ai-done">已打卡完成</span>` : "";
-      $("viewBadges").innerHTML = `${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${catBadge}${statusBadge}`;
+      const delDriveBadge = t.deleteDriveOnDone ? `<span class="badge" style="background:#fee2e2;color:#b91c1c;">🗑️ 完成后删 Drive</span>` : "";
+      $("viewBadges").innerHTML = `${secBadge}${getAiBadge(t.aiStatus)}${dateBadge}${catBadge}${statusBadge}${delDriveBadge}`;
 
       if (t.notes && t.notes.trim()) {
         $("viewNotesWrap").style.display = "block";
@@ -831,6 +851,7 @@
       $("detDueDate").value = t.dueDate || "";
       $("detNotes").value = t.notes || "";
       $("detRefPath").value = t.refPath || "";
+      $("detDeleteDriveOnDone").checked = Boolean(t.deleteDriveOnDone);
 
       const firstUrlMatch = refRaw.match(/https?:\/\/\S+/);
       if (firstUrlMatch) {
@@ -1047,6 +1068,7 @@
       $("addDueDate").value = "";
       $("addImgStatus").textContent = "";
       $("addImgList").innerHTML = "";
+      $("addDeleteDriveOnDone").checked = false;
       openModal("addModal");
     };
 
@@ -1103,6 +1125,7 @@
           aiStatus: $("addAiStatus").value,
           notes: $("addNotes").value.trim(),
           refPath: $("addRefPath").value.trim(),
+          deleteDriveOnDone: $("addDeleteDriveOnDone").checked,
           completed: false,
           source: "手机端",
           updatedAt: now
@@ -1130,6 +1153,7 @@
         dueDate: $("detDueDate").value,
         notes: $("detNotes").value.trim(),
         refPath: $("detRefPath").value.trim(),
+        deleteDriveOnDone: $("detDeleteDriveOnDone").checked,
         userFeedback: $("detFeedback").value.trim(),
         updatedAt: now
       };
