@@ -418,6 +418,12 @@
           <input id="addImgInput" type="file" multiple style="display:none;" />
         </label>
       </div>
+      <div class="field" style="margin-bottom:8px;">
+        <select id="addImgQuality" class="select" style="font-size:13px;padding:7px 10px;">
+          <option value="whatsapp">📱 图片画质：WhatsApp 大小（自动跳过小图）</option>
+          <option value="original">🖼️ 图片画质：原本大小（原图直传 Drive）</option>
+        </select>
+      </div>
       <div id="addImgStatus" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
       <div id="addImgList" class="img-preview-list"></div>
 
@@ -542,6 +548,10 @@
             <input id="detRefPath" class="input" style="flex:1;" />
             <a id="detRefOpen" class="btn btn-soft" href="#" target="_blank" style="display:none;text-decoration:none;">打开</a>
           </div>
+          <select id="detImgQuality" class="select" style="margin-top:8px;font-size:13px;padding:7px 10px;">
+            <option value="whatsapp">📱 图片画质：WhatsApp 大小（自动跳过小图）</option>
+            <option value="original">🖼️ 图片画质：原本大小（原图直传 Drive）</option>
+          </select>
           <label class="btn btn-soft" style="margin-top:8px;width:100%;cursor:pointer;">
             📎 补充上传图片/文件到此待办
             <input id="detImgInput" type="file" multiple style="display:none;" />
@@ -842,6 +852,17 @@
       openModal("detailModal");
     }
 
+    function getMobImgQuality() {
+      return localStorage.getItem("todo_img_quality_mob") || "whatsapp";
+    }
+
+    function syncMobImgQualityUI(val) {
+      const q = val === "original" ? "original" : "whatsapp";
+      localStorage.setItem("todo_img_quality_mob", q);
+      if ($("addImgQuality")) $("addImgQuality").value = q;
+      if ($("detImgQuality")) $("detImgQuality").value = q;
+    }
+
     function compressImage(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -850,6 +871,11 @@
           const img = new Image();
           img.onerror = () => reject(new Error("解析图片失败"));
           img.onload = () => {
+            // Skip re-encoding if already WhatsApp-sized (<= 1600px wide and <= 500 KB)
+            if (img.width <= 1600 && file.size <= 500 * 1024) {
+              resolve({ skip: true });
+              return;
+            }
             const maxW = 1280;
             let w = img.width, h = img.height;
             if (w > maxW) {
@@ -861,7 +887,7 @@
             canvas.height = h;
             canvas.getContext("2d").drawImage(img, 0, 0, w, h);
             const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-            resolve(dataUrl.split(",")[1]);
+            resolve({ skip: false, b64: dataUrl.split(",")[1] });
           };
           img.src = ev.target.result;
         };
@@ -917,17 +943,29 @@
           const mimeType = file.type || "application/octet-stream";
           const filename = file.name || (isImg ? `photo_${Date.now()}.jpg` : `file_${Date.now()}`);
           let outUrl = "";
-          if (isImg) {
-            if (statusEl) statusEl.textContent = `正在压缩并上传图片 ${filename}...`;
-            const b64 = await compressImage(file);
-            const out = await callGas("uploadImage", {
-              filename: filename,
-              mimeType: "image/jpeg",
-              base64Data: b64
-            });
-            outUrl = out.url;
-          } else {
-            if (statusEl) statusEl.textContent = `正在申请直传通道 (${filename})...`;
+          const qualityMode = getMobImgQuality();
+          let handledByCompressed = false;
+          if (isImg && qualityMode === "whatsapp") {
+            const comp = await compressImage(file);
+            if (!comp.skip) {
+              if (statusEl) statusEl.textContent = `正在压缩为 WhatsApp 大小并上传 ${filename}...`;
+              const out = await callGas("uploadImage", {
+                filename: filename,
+                mimeType: "image/jpeg",
+                base64Data: comp.b64
+              });
+              outUrl = out.url;
+              handledByCompressed = true;
+            } else {
+              if (statusEl) statusEl.textContent = `图片已符合 WhatsApp 大小，跳过压缩直传 ${filename}...`;
+            }
+          }
+          if (!handledByCompressed) {
+            if (statusEl && !(isImg && qualityMode === "whatsapp")) {
+              statusEl.textContent = isImg
+                ? `正在按原本大小直传 ${filename}...`
+                : `正在申请直传通道 (${filename})...`;
+            }
             const initRes = await callGas("initResumableUpload", {
               filename: filename,
               mimeType: mimeType,
@@ -1030,6 +1068,9 @@
       }
     };
 
+    syncMobImgQualityUI(getMobImgQuality());
+    $("addImgQuality").onchange = (e) => syncMobImgQualityUI(e.target.value);
+    $("detImgQuality").onchange = (e) => syncMobImgQualityUI(e.target.value);
     $("addImgInput").onchange = (e) => handleImageFiles(e.target.files, $("addRefPath"), $("addImgStatus"), $("addImgList"));
     $("detImgInput").onchange = (e) => handleImageFiles(e.target.files, $("detRefPath"), null, null);
     $("addModal").addEventListener("paste", (e) => {
