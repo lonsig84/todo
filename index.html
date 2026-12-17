@@ -230,8 +230,8 @@
       animation: slideUp 0.18s ease-out;
     }
     @keyframes slideUp {
-      from { transform: translateY(30px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
     .modal-head {
       display: flex;
@@ -262,10 +262,13 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 14px;
+      font-size: 16px;
       font-family: inherit;
       background: #fff;
       color: var(--text);
+      -webkit-user-select: text;
+      user-select: text;
+      touch-action: manipulation;
     }
     .textarea { min-height: 84px; resize: vertical; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -525,7 +528,10 @@
       <div id="detailEditMode" style="display:none;">
         <div class="field">
           <label>待办标题</label>
-          <input id="detTitle" class="input" />
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="detTitle" class="input" style="flex:1;" />
+            <button id="btnClearDetTitle" type="button" class="btn" style="padding:10px 12px;flex-shrink:0;" title="清空标题">✕</button>
+          </div>
         </div>
         <div class="row-2">
           <div class="field">
@@ -568,7 +574,20 @@
 
         <div id="detAiWrap" style="display:none;">
           <div class="field">
-            <label>💡 AI 建议方案</label>
+            <label>🤖 AI 协作状态</label>
+            <select id="detAiStatus" class="select">
+              <option value="none">普通待办（无需 AI）</option>
+              <option value="need_proposal">🤖 交给 AI 重新提议</option>
+              <option value="proposed">💡 AI 已提议 · 待确认</option>
+              <option value="approved">✅ 已确认 · 待 AI 执行</option>
+              <option value="done">🏁 AI 已完成交付</option>
+            </select>
+          </div>
+          <div class="field">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <label style="margin-bottom:0;">💡 AI 建议方案</label>
+              <button id="btnResetAiCard" type="button" class="btn btn-soft" style="padding:4px 10px;font-size:12px;">🧹 清空建议并重用卡片</button>
+            </div>
             <div id="detAiProposal" class="ai-box"></div>
           </div>
           <div class="field">
@@ -793,6 +812,8 @@
       const t = state.tasks.find(x => x.pageId === pageId);
       if (!t) return;
       state.currentPageId = pageId;
+      state.clearAiProposal = false;
+      state.resetCompleted = false;
 
       // 填充只读查看模式
       $("viewTitle").textContent = t.title || "";
@@ -863,6 +884,7 @@
 
       if (hasAi) {
         $("detAiWrap").style.display = "block";
+        $("detAiStatus").value = t.aiStatus || "none";
         $("detAiProposal").textContent = t.aiProposal || "（AI 尚未生成建议）";
         $("detFeedback").value = t.userFeedback || "";
       } else {
@@ -1155,9 +1177,11 @@
         refPath: $("detRefPath").value.trim(),
         deleteDriveOnDone: $("detDeleteDriveOnDone").checked,
         userFeedback: $("detFeedback").value.trim(),
+        aiStatus: approveAi ? "approved" : ($("detAiWrap").style.display !== "none" ? $("detAiStatus").value : undefined),
         updatedAt: now
       };
-      if (approveAi) patch.aiStatus = "approved";
+      if (state.clearAiProposal) patch.aiProposal = "";
+      if (state.resetCompleted) patch.completed = false;
 
       $("btnSaveDetail").disabled = true;
       try {
@@ -1176,7 +1200,23 @@
 
     $("btnSaveDetail").onclick = () => saveDetail(false);
     $("btnApproveAi").onclick = () => saveDetail(true);
-    $("btnEnterEdit").onclick = () => setDetailMode("edit");
+    $("btnEnterEdit").onclick = () => {
+      setDetailMode("edit");
+      setTimeout(() => { try { $("detTitle").focus(); } catch {} }, 100);
+    };
+    $("btnClearDetTitle").onclick = () => {
+      $("detTitle").value = "";
+      $("detTitle").focus();
+    };
+    $("btnResetAiCard").onclick = () => {
+      state.clearAiProposal = true;
+      state.resetCompleted = true;
+      $("detAiProposal").textContent = "（已清空，点「💾 更新到 Notion」后生效）";
+      $("detFeedback").value = "";
+      $("detAiStatus").value = "need_proposal";
+      if ($("detSection").value === "done") $("detSection").value = "urgent";
+      showToast("已清空 AI 建议并重置状态，修改标题后点「更新到 Notion」即可");
+    };
     $("btnCancelEdit").onclick = () => setDetailMode("view");
     $("btnViewApproveAi").onclick = () => saveDetail(true);
 
