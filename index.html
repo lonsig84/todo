@@ -313,6 +313,65 @@
       align-items: center;
       gap: 4px;
     }
+    .quick-tags-wrap {
+      margin-top: 8px;
+    }
+    .quick-tags-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .quick-tags-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .qtag {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      overflow: hidden;
+      transition: all 0.14s ease;
+    }
+    .qtag.selected {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    .qtag-label {
+      padding: 5px 4px 5px 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .qtag-del {
+      padding: 5px 8px 5px 4px;
+      cursor: pointer;
+      opacity: 0.55;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .qtag.selected .qtag-del { opacity: 0.85; }
+    .qtag-del:active { opacity: 1; }
+    .qtag-add {
+      border: 1px dashed #60a5fa;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .qtag-add:active { opacity: 0.75; }
     .ai-box {
       background: #f8fafc;
       border: 1px solid #cbd5e1;
@@ -432,7 +491,14 @@
 
       <div class="field">
         <label>待办标题 *</label>
-        <input id="addTitle" class="input" placeholder="输入待办事项（也可直接用语音输入）" />
+        <input id="addTitle" class="input" placeholder="输入待办事项（也可直接用语音输入或点下方标签）" />
+        <div class="quick-tags-wrap">
+          <div class="quick-tags-hint">
+            <span>🏷️ 常用标题（可多选组合，再点取消）</span>
+            <span class="qtag-sync" style="font-size:10.5px;"></span>
+          </div>
+          <div id="addQuickTags" class="quick-tags-bar"></div>
+        </div>
       </div>
       <div class="row-2">
         <div class="field">
@@ -532,6 +598,13 @@
             <input id="detTitle" class="input" style="flex:1;" />
             <button id="btnClearDetTitle" type="button" class="btn" style="padding:10px 12px;flex-shrink:0;" title="清空标题">✕</button>
           </div>
+          <div class="quick-tags-wrap">
+            <div class="quick-tags-hint">
+              <span>🏷️ 常用标题（可多选组合，再点取消）</span>
+              <span class="qtag-sync" style="font-size:10.5px;"></span>
+            </div>
+            <div id="detQuickTags" class="quick-tags-bar"></div>
+          </div>
         </div>
         <div class="row-2">
           <div class="field">
@@ -610,6 +683,8 @@
   <script>
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwoop77lWi1OxZ34lnPAxvcIy9BrCYv47vOz_i8znTRrdiSsXX0VoVTLv8DbE__tWDm/exec";
     const STORAGE_KEY = "sjkc_todo_mobile_cfg_v1";
+    const QUICK_TITLES_STORAGE_KEY = "sjkc_todo_quick_titles_v1";
+    const DEFAULT_QUICK_TITLES = ["推进notion", "加tags", "设提醒", "作记录", "写入日记", "学校日记"];
     const state = {
       gasUrl: "",
       pin: "",
@@ -617,7 +692,9 @@
       tab: "active",
       search: "",
       currentPageId: null,
-      uploadedUrls: []
+      uploadedUrls: [],
+      quickTitles: [],
+      quickTitlesSynced: false
     };
 
     const $ = (id) => document.getElementById(id);
@@ -658,6 +735,143 @@
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "请求失败");
       return data;
+    }
+
+    function loadQuickTitlesLocal() {
+      try {
+        const raw = localStorage.getItem(QUICK_TITLES_STORAGE_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            state.quickTitles = arr.map(s => String(s || "").trim()).filter((s, i, a) => s && a.indexOf(s) === i);
+            return;
+          }
+        }
+      } catch {}
+      state.quickTitles = DEFAULT_QUICK_TITLES.slice();
+    }
+
+    function saveQuickTitlesLocal() {
+      try {
+        localStorage.setItem(QUICK_TITLES_STORAGE_KEY, JSON.stringify(state.quickTitles));
+      } catch {}
+    }
+
+    function setQuickTagSyncBadge(text, color) {
+      document.querySelectorAll(".qtag-sync").forEach(el => {
+        el.textContent = text;
+        el.style.color = color || "var(--muted)";
+      });
+    }
+
+    async function fetchQuickTitlesFromCloud() {
+      try {
+        const res = await callGas("getQuickTitles");
+        if (Array.isArray(res.titles)) {
+          state.quickTitles = res.titles.map(s => String(s || "").trim()).filter((s, i, a) => s && a.indexOf(s) === i);
+          saveQuickTitlesLocal();
+          state.quickTitlesSynced = true;
+          setQuickTagSyncBadge("☁️ 已云端同步", "#16a34a");
+          renderAllQuickTags();
+        }
+      } catch {
+        setQuickTagSyncBadge("📱 本地缓存", "#64748b");
+      }
+    }
+
+    async function pushQuickTitlesToCloud() {
+      saveQuickTitlesLocal();
+      setQuickTagSyncBadge("☁️ 同步中...", "#2563eb");
+      try {
+        const res = await callGas("saveQuickTitles", { titles: state.quickTitles });
+        if (Array.isArray(res.titles)) {
+          state.quickTitles = res.titles;
+          saveQuickTitlesLocal();
+        }
+        state.quickTitlesSynced = true;
+        setQuickTagSyncBadge("☁️ 已云端同步", "#16a34a");
+      } catch (err) {
+        setQuickTagSyncBadge("📱 已存本地（待 GAS 更新）", "#d97706");
+        showToast("已保存至本机（云端需更新 GAS 后同步）");
+      }
+    }
+
+    function parseTitleParts(val) {
+      return String(val || "")
+        .split(/[,，]/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function toggleQuickTitle(inputEl, tagText) {
+      const parts = parseTitleParts(inputEl.value);
+      const idx = parts.indexOf(tagText);
+      if (idx >= 0) {
+        parts.splice(idx, 1);
+      } else {
+        parts.push(tagText);
+      }
+      inputEl.value = parts.join(", ");
+      renderAllQuickTags();
+    }
+
+    function renderQuickTagsFor(containerId, inputId) {
+      const container = $(containerId);
+      const inputEl = $(inputId);
+      if (!container || !inputEl) return;
+      const activeParts = new Set(parseTitleParts(inputEl.value));
+      container.innerHTML = "";
+
+      state.quickTitles.forEach(tag => {
+        const pill = document.createElement("span");
+        pill.className = "qtag" + (activeParts.has(tag) ? " selected" : "");
+
+        const lbl = document.createElement("span");
+        lbl.className = "qtag-label";
+        lbl.textContent = tag;
+        lbl.onclick = () => toggleQuickTitle(inputEl, tag);
+
+        const del = document.createElement("span");
+        del.className = "qtag-del";
+        del.textContent = "×";
+        del.title = "删除此常用标签";
+        del.onclick = async (e) => {
+          e.stopPropagation();
+          if (!confirm(`确定删除常用标签「${tag}」吗？`)) return;
+          state.quickTitles = state.quickTitles.filter(x => x !== tag);
+          renderAllQuickTags();
+          await pushQuickTitlesToCloud();
+        };
+
+        pill.appendChild(lbl);
+        pill.appendChild(del);
+        container.appendChild(pill);
+      });
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "qtag-add";
+      addBtn.textContent = "＋ 新增";
+      addBtn.onclick = async () => {
+        const raw = prompt("输入要保存的常用标题短词（例如：要翻译、打印）：", "");
+        const val = String(raw || "").trim();
+        if (!val) return;
+        if (val.length > 40) { showToast("标签太长啦（最多 40 字）"); return; }
+        if (state.quickTitles.includes(val)) {
+          showToast(`「${val}」已经在常用标签里了`);
+          return;
+        }
+        state.quickTitles.push(val);
+        renderAllQuickTags();
+        showToast(`已新增常用标签「${val}」`);
+        await pushQuickTitlesToCloud();
+      };
+      container.appendChild(addBtn);
+    }
+
+    function renderAllQuickTags() {
+      renderQuickTagsFor("addQuickTags", "addTitle");
+      renderQuickTagsFor("detQuickTags", "detTitle");
     }
 
     async function fetchTasks(silent = false) {
@@ -892,6 +1106,7 @@
       }
 
       setDetailMode("view");
+      renderAllQuickTags();
       openModal("detailModal");
     }
 
@@ -1083,7 +1298,7 @@
       };
     });
 
-    $("btnOpenAdd").onclick = () => {
+      $("btnOpenAdd").onclick = () => {
       $("addTitle").value = "";
       $("addNotes").value = "";
       $("addRefPath").value = "";
@@ -1091,8 +1306,12 @@
       $("addImgStatus").textContent = "";
       $("addImgList").innerHTML = "";
       $("addDeleteDriveOnDone").checked = false;
+      renderAllQuickTags();
       openModal("addModal");
     };
+
+    $("addTitle").addEventListener("input", renderAllQuickTags);
+    $("detTitle").addEventListener("input", renderAllQuickTags);
 
     $("btnPasteWa").onclick = async () => {
       try {
@@ -1206,6 +1425,7 @@
     };
     $("btnClearDetTitle").onclick = () => {
       $("detTitle").value = "";
+      renderAllQuickTags();
       $("detTitle").focus();
     };
     $("btnResetAiCard").onclick = () => {
@@ -1223,11 +1443,13 @@
     // 启动
     (async function init() {
       loadCfg();
+      loadQuickTitlesLocal();
+      renderAllQuickTags();
       if (state.gasUrl && state.pin) {
         try {
           await callGas("ping");
           $("appMain").style.display = "block";
-          await fetchTasks(true);
+          await Promise.all([fetchTasks(true), fetchQuickTitlesFromCloud()]);
           return;
         } catch {}
       }
